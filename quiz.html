@@ -947,6 +947,7 @@
       },
       scores: {},
       answers: {},
+      draftCorrect: {},
       selectedCorrect: {},
       correctRevealed: {}
     });
@@ -1000,6 +1001,7 @@
     const qIdx = roomData.currentQIndex || 0;
     const qObj = roomData.questions[qIdx];
     const qAnswers = (roomData.answers && roomData.answers[qIdx]) || {};
+    const qDraft = isHost ? ((roomData.draftCorrect && roomData.draftCorrect[qIdx]) || {}) : {};
     const qSelected = (roomData.selectedCorrect && roomData.selectedCorrect[qIdx]) || {};
     const isRevealed = Boolean(roomData.correctRevealed && roomData.correctRevealed[qIdx]);
 
@@ -1097,7 +1099,7 @@
           ? "正解と一致しているパネルをすべて選択し、「正解者を発表する」を押してください！"
           : "司会者が採点中…";
         if (isHost) {
-          document.getElementById("host-status-pill").textContent = `選択中: ${Object.values(qSelected).filter(Boolean).length}人`;
+          document.getElementById("host-status-pill").textContent = `選択中: ${Object.values(qDraft).filter(Boolean).length}人`;
           document.getElementById("btn-host-reveal-correct").classList.remove("hidden");
         }
       } else {
@@ -1118,7 +1120,7 @@
     grid.innerHTML = "";
     guests.forEach(([pid, p]) => {
       const ans = qAnswers[pid] || {};
-      const isPending = (phase === "review" && !isRevealed && Boolean(qSelected[pid]));
+      const isPending = (isHost && phase === "review" && !isRevealed && Boolean(qDraft[pid]));
       const isRed = (phase === "review" && isRevealed && Boolean(qSelected[pid]));
 
       const box = document.createElement("div");
@@ -1141,8 +1143,8 @@
 
       if (phase === "review" && !isRevealed && isHost) {
         box.addEventListener("click", () => {
-          const nextVal = qSelected[pid] ? null : true;
-          db.ref(`quizRooms/${currentRoomId}/selectedCorrect/${qIdx}/${pid}`).set(nextVal);
+          const nextVal = qDraft[pid] ? null : true;
+          db.ref(`quizRooms/${currentRoomId}/draftCorrect/${qIdx}/${pid}`).set(nextVal);
         });
       }
       grid.appendChild(box);
@@ -1245,12 +1247,18 @@
   });
   document.getElementById("btn-host-reveal-correct").addEventListener("click", () => {
     const qIdx = roomData.currentQIndex || 0;
-    const qSelected = (roomData.selectedCorrect && roomData.selectedCorrect[qIdx]) || {};
+    const qDraft = (roomData.draftCorrect && roomData.draftCorrect[qIdx]) || {};
     const scores = { ...(roomData.scores || {}) };
-    Object.entries(qSelected).forEach(([pid, ok]) => {
-      if (ok) scores[pid] = Number(scores[pid] || 0) + 1;
+    const confirmed = {};
+    Object.entries(qDraft).forEach(([pid, ok]) => {
+      if (ok) {
+        confirmed[pid] = true;
+        scores[pid] = Number(scores[pid] || 0) + 1;
+      }
     });
     const updates = {};
+    updates[`quizRooms/${currentRoomId}/selectedCorrect/${qIdx}`] = confirmed;
+    updates[`quizRooms/${currentRoomId}/draftCorrect/${qIdx}`] = null;
     updates[`quizRooms/${currentRoomId}/scores`] = scores;
     updates[`quizRooms/${currentRoomId}/correctRevealed/${qIdx}`] = true;
     db.ref().update(updates);
