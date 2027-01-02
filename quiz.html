@@ -439,6 +439,35 @@
     font-weight: 900;
     text-align: center;
   }
+  .answer-reveal-card {
+    width: 100%;
+    max-width: 920px;
+    margin-top: 16px;
+    background: #11152b;
+    border: 4px solid #ffe600;
+    border-radius: 18px;
+    padding: 20px 24px;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  }
+  .answer-reveal-label {
+    display: inline-block;
+    background: #ffe600;
+    color: #111;
+    font-weight: 900;
+    font-size: 0.9rem;
+    padding: 4px 14px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .answer-reveal-text {
+    font-size: clamp(1.7rem, 4vw, 2.8rem);
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
 
   .host-bar {
     position: fixed;
@@ -599,7 +628,7 @@
   <div id="lobby-guest-wait" class="text-center mt-20 help-text">司会者がスタートするまでお待ちください…</div>
 </div>
 
-<!-- 4. ゲーム本編（出題 / 司会監視 / 全員回答一覧・採点） -->
+<!-- 4. ゲーム本編（出題 / 司会監視 / 全員回答一覧・採点 / 模範解答） -->
 <div id="view-game" class="sunburst-bg hidden">
   <div id="stage-topic-only" class="topic-only-stage hidden">
     <div class="q-badge" id="topic-only-badge">第1問</div>
@@ -622,6 +651,10 @@
       <div id="host-correct-answer-banner" class="host-correct-banner hidden"></div>
       <div id="grid-instruction" style="margin-top:10px; display:inline-block; background:#111; color:#fff; padding:6px 16px; border-radius:8px; font-weight:bold;"></div>
     </div>
+    <div id="official-answer-card" class="answer-reveal-card hidden">
+      <div class="answer-reveal-label">正解</div>
+      <div id="official-answer-text" class="answer-reveal-text"></div>
+    </div>
     <div id="answers-grid" class="answers-grid"></div>
   </div>
 
@@ -630,6 +663,7 @@
     <button type="button" id="btn-host-to-answering" class="btn btn-blue btn-sm hidden">次へ（回答スタート）</button>
     <button type="button" id="btn-host-to-review" class="btn btn-primary btn-sm hidden">次へ（全員の回答を見る）</button>
     <button type="button" id="btn-host-reveal-correct" class="btn btn-red btn-sm hidden">正解者を発表する！</button>
+    <button type="button" id="btn-host-show-answer" class="btn btn-primary btn-sm hidden">模範解答を表示する</button>
     <button type="button" id="btn-host-next-q" class="btn btn-green btn-sm hidden">次の問題へ</button>
     <button type="button" id="btn-host-finish" class="btn btn-primary btn-sm hidden">最終結果発表へ</button>
   </div>
@@ -1181,7 +1215,7 @@
     const hostBar = document.getElementById("host-control-bar");
     hostBar.classList.toggle("hidden", !isHost);
 
-    ["btn-host-to-answering", "btn-host-to-review", "btn-host-reveal-correct", "btn-host-next-q", "btn-host-finish"].forEach(id => {
+    ["btn-host-to-answering", "btn-host-to-review", "btn-host-reveal-correct", "btn-host-show-answer", "btn-host-next-q", "btn-host-finish"].forEach(id => {
       document.getElementById(id).classList.add("hidden");
     });
 
@@ -1216,8 +1250,11 @@
     const correctBanner = document.getElementById("host-correct-answer-banner");
     const inst = document.getElementById("grid-instruction");
     const timerBadge = document.getElementById("grid-timer-badge");
+    const answerCard = document.getElementById("official-answer-card");
+    const answerTextEl = document.getElementById("official-answer-text");
 
     if (phase === "answering") {
+      answerCard.classList.add("hidden");
       timerBadge.classList.remove("hidden");
       startTimerLoop();
       correctBanner.classList.remove("hidden");
@@ -1225,7 +1262,8 @@
       inst.textContent = "参加者の回答をリアルタイム監視中…";
       document.getElementById("host-status-pill").textContent = `準備オッケー: ${readyCount} / ${guests.length}人`;
       document.getElementById("btn-host-to-review").classList.remove("hidden");
-    } else {
+    } else if (phase === "review") {
+      answerCard.classList.add("hidden");
       timerBadge.classList.add("hidden");
       clearInterval(timerInterval);
       if (isHost) {
@@ -1247,11 +1285,23 @@
         inst.textContent = "正解発表！赤いパネルのプレイヤーに＋1ポイント！";
         if (isHost) {
           document.getElementById("host-status-pill").textContent = "正解発表済み";
-          if (qIdx + 1 < roomData.questions.length) {
-            document.getElementById("btn-host-next-q").classList.remove("hidden");
-          } else {
-            document.getElementById("btn-host-finish").classList.remove("hidden");
-          }
+          document.getElementById("btn-host-show-answer").classList.remove("hidden");
+        }
+      }
+    } else {
+      // phase === "answer"（模範解答表示ステップ）
+      timerBadge.classList.add("hidden");
+      clearInterval(timerInterval);
+      correctBanner.classList.add("hidden");
+      answerCard.classList.remove("hidden");
+      answerTextEl.textContent = qObj.a;
+      inst.textContent = "正解確認！次のステップに進みます";
+      if (isHost) {
+        document.getElementById("host-status-pill").textContent = "模範解答表示中";
+        if (qIdx + 1 < roomData.questions.length) {
+          document.getElementById("btn-host-next-q").classList.remove("hidden");
+        } else {
+          document.getElementById("btn-host-finish").classList.remove("hidden");
         }
       }
     }
@@ -1262,7 +1312,7 @@
     guests.forEach(([pid, p]) => {
       const ans = qAnswers[pid] || {};
       const isPending = (isHost && phase === "review" && !isRevealed && Boolean(qDraft[pid]));
-      const isRed = (phase === "review" && isRevealed && Boolean(qSelected[pid]));
+      const isRed = ((phase === "review" && isRevealed) || phase === "answer") && Boolean(qSelected[pid]);
 
       const box = document.createElement("div");
       box.className = `answer-box ${(phase === "review" && !isRevealed && isHost) ? "clickable" : ""} ${isPending ? "selected-pending" : ""} ${isRed ? "is-correct" : ""}`;
@@ -1403,6 +1453,9 @@
     updates[`quizRooms/${currentRoomId}/scores`] = scores;
     updates[`quizRooms/${currentRoomId}/correctRevealed/${qIdx}`] = true;
     db.ref().update(updates);
+  });
+  document.getElementById("btn-host-show-answer").addEventListener("click", () => {
+    db.ref(`quizRooms/${currentRoomId}/phase`).set("answer");
   });
   document.getElementById("btn-host-next-q").addEventListener("click", () => {
     db.ref(`quizRooms/${currentRoomId}`).update({ currentQIndex: (roomData.currentQIndex || 0) + 1, phase: "topic" });
