@@ -78,6 +78,11 @@
     color: #fff;
     font-size: 1rem;
   }
+  .q-input {
+    min-height: 76px;
+    resize: vertical;
+    line-height: 1.5;
+  }
   input:focus, textarea:focus { outline: none; border-color: #ffe600; }
   .help-text { font-size: 0.88rem; color: #b8c0ff; margin-top: 6px; line-height: 1.5; }
 
@@ -107,6 +112,21 @@
     padding: 14px;
     margin-bottom: 12px;
   }
+  .q-image-preview-wrap {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .q-image-preview {
+    max-width: 240px;
+    max-height: 150px;
+    border-radius: 8px;
+    border: 1px solid #5963a8;
+    object-fit: contain;
+    background: #0f1224;
+  }
 
   .player-list { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 16px 0; }
   .player-pill {
@@ -135,13 +155,39 @@
     margin-left: 8px; min-width: 96px; text-align: center;
   }
   .topic-text {
-    font-size: clamp(1.8rem, 4.5vw, 3.6rem);
+    font-size: clamp(1.6rem, 4vw, 3.2rem);
     font-weight: 900; color: #111;
     text-shadow: 2px 2px 0 rgba(255,255,255,0.85);
-    line-height: 1.3; word-break: break-word; margin-top: 10px;
+    line-height: 1.35; word-break: break-word; margin-top: 10px;
+    white-space: pre-wrap;
+  }
+  .question-image-box {
+    margin-top: 14px;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+  .question-image-box img {
+    max-width: min(760px, 95vw);
+    max-height: 44vh;
+    border-radius: 14px;
+    border: 4px solid #111;
+    background: #0f1224;
+    object-fit: contain;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+  .modal-question-image {
+    max-width: 100%;
+    max-height: 280px;
+    border-radius: 10px;
+    border: 2px solid rgba(255,230,0,0.6);
+    object-fit: contain;
+    background: #0f1224;
+    margin: 8px auto 14px;
+    display: block;
   }
 
-  /* 画像1: 青背景の手書き＆入力回答画面 */
+  /* 青背景の手書き＆入力回答画面 */
   #view-answer-board {
     position: fixed;
     inset: 0;
@@ -161,11 +207,13 @@
     flex-wrap: wrap;
   }
   .board-question-text {
-    font-size: clamp(1rem, 2.4vw, 1.4rem);
+    font-size: clamp(0.95rem, 2.2vw, 1.3rem);
     font-weight: 900;
     color: #fff;
     flex: 1;
     min-width: 200px;
+    white-space: pre-wrap;
+    line-height: 1.35;
   }
   .board-workspace {
     flex: 1;
@@ -285,7 +333,7 @@
     .board-palette { grid-template-columns: repeat(6, 32px); gap: 10px; }
   }
 
-  /* 画像2: 全員回答グリッド（司会者ライブ監視 & 採点画面） */
+  /* 全員回答グリッド */
   .answers-grid {
     width: 100%;
     max-width: 1180px;
@@ -343,6 +391,7 @@
     text-align: center;
     word-break: break-word;
     line-height: 1.3;
+    white-space: pre-wrap;
   }
   .answer-footer {
     background: var(--panel-blue-dark);
@@ -465,7 +514,8 @@
 <div id="topic-modal" class="modal-backdrop hidden">
   <div class="modal-card">
     <h3 style="color:#ffe600;">現在のお題</h3>
-    <p id="topic-modal-text" style="font-size:1.4rem; font-weight:900; margin:16px 0; line-height:1.4;"></p>
+    <p id="topic-modal-text" style="font-size:1.35rem; font-weight:900; margin:16px 0 10px; line-height:1.45; white-space:pre-wrap;"></p>
+    <img id="topic-modal-image" class="modal-question-image hidden" alt="問題画像">
     <button type="button" id="btn-close-topic-modal" class="btn btn-primary btn-sm">閉じる</button>
   </div>
 </div>
@@ -554,6 +604,9 @@
   <div id="stage-topic-only" class="topic-only-stage hidden">
     <div class="q-badge" id="topic-only-badge">第1問</div>
     <div class="topic-text" id="topic-only-text">問題文</div>
+    <div class="question-image-box hidden" id="topic-only-image-box">
+      <img id="topic-only-image" alt="問題画像">
+    </div>
   </div>
 
   <div id="stage-grid-wrap" class="hidden" style="width:100%; display:flex; flex-direction:column; align-items:center;">
@@ -563,6 +616,9 @@
         <span class="timer-badge" id="grid-timer-badge">60秒</span>
       </div>
       <div class="topic-text" id="grid-q-text">問題文</div>
+      <div class="question-image-box hidden" id="grid-q-image-box">
+        <img id="grid-q-image" alt="問題画像">
+      </div>
       <div id="host-correct-answer-banner" class="host-correct-banner hidden"></div>
       <div id="grid-instruction" style="margin-top:10px; display:inline-block; background:#111; color:#fff; padding:6px 16px; border-radius:8px; font-weight:bold;"></div>
     </div>
@@ -579,7 +635,7 @@
   </div>
 </div>
 
-<!-- 4b. 参加者用：手書き＆入力ボード（画像1再現） -->
+<!-- 4b. 参加者用：手書き＆入力ボード -->
 <div id="view-answer-board" class="hidden">
   <div class="board-top-bar">
     <div class="board-question-text" id="board-q-text">問題文</div>
@@ -703,6 +759,41 @@
     }
     const ch = (p && p.name ? p.name : "?").slice(0, 1);
     return `<div class="avatar-circle" style="width:${size}px;height:${size}px;font-size:${Math.round(size*0.45)}px;">${esc(ch)}</div>`;
+  }
+
+  function setQuestionImageElement(boxEl, imgEl, dataUrl) {
+    if (!boxEl || !imgEl) return;
+    if (dataUrl) {
+      imgEl.src = dataUrl;
+      boxEl.classList.remove("hidden");
+    } else {
+      imgEl.removeAttribute("src");
+      boxEl.classList.add("hidden");
+    }
+  }
+
+  function compressImageFile(file, maxWidth, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const cx = c.getContext("2d");
+          cx.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/jpeg", quality));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function switchView(id) {
@@ -863,53 +954,88 @@
   document.getElementById("btn-show-topic-modal").addEventListener("click", () => {
     const qObj = roomData && roomData.questions && roomData.questions[roomData.currentQIndex || 0];
     document.getElementById("topic-modal-text").textContent = qObj ? qObj.q : "";
+    const modalImg = document.getElementById("topic-modal-image");
+    if (qObj && qObj.image) {
+      modalImg.src = qObj.image;
+      modalImg.classList.remove("hidden");
+    } else {
+      modalImg.removeAttribute("src");
+      modalImg.classList.add("hidden");
+    }
     document.getElementById("topic-modal").classList.remove("hidden");
   });
   document.getElementById("btn-close-topic-modal").addEventListener("click", () => {
     document.getElementById("topic-modal").classList.add("hidden");
   });
 
-  // 問題エディタ
-  function addQuestionBlock(q = "", a = "") {
+  // 問題エディタ（改行対応 textarea + 画像添付）
+  function addQuestionBlock(q = "", a = "", image = "") {
     qCounter++;
     const wrap = document.getElementById("questions-editor");
     const div = document.createElement("div");
     div.className = "question-card";
+    div.dataset.image = image || "";
     div.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <strong style="color:#ffe600;">第${qCounter}問</strong>
         <button type="button" class="btn btn-red btn-sm btn-del">削除</button>
       </div>
-      <label>問題文</label>
-      <input type="text" class="q-input" placeholder="例: この廃村はどこにある？">
+      <label>問題文（改行できます）</label>
+      <textarea class="q-input" rows="3" placeholder="例: この廃村がある都道府県は？&#10;ヒント：山間部にあります"></textarea>
+      <label>問題画像（任意）</label>
+      <input type="file" class="q-image-file" accept="image/*" style="color:#fff;">
+      <div class="q-image-preview-wrap ${image ? "" : "hidden"}">
+        <img class="q-image-preview" alt="問題画像プレビュー">
+        <button type="button" class="btn btn-red btn-sm btn-clear-q-image">画像を削除</button>
+      </div>
       <label>正解（司会者のみ表示）</label>
       <input type="text" class="a-input" placeholder="例: 〇〇村">
     `;
-    div.querySelector(".q-input").value = q;
-    div.querySelector(".a-input").value = a;
+    const qInput = div.querySelector(".q-input");
+    const aInput = div.querySelector(".a-input");
+    const fileInput = div.querySelector(".q-image-file");
+    const previewWrap = div.querySelector(".q-image-preview-wrap");
+    const previewImg = div.querySelector(".q-image-preview");
+    const clearImgBtn = div.querySelector(".btn-clear-q-image");
+
+    qInput.value = q;
+    aInput.value = a;
+    if (image) previewImg.src = image;
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 960, 0.72);
+        div.dataset.image = compressed;
+        previewImg.src = compressed;
+        previewWrap.classList.remove("hidden");
+      } catch (err) {
+        alert("画像の読み込みに失敗しました");
+      }
+    });
+
+    clearImgBtn.addEventListener("click", () => {
+      div.dataset.image = "";
+      fileInput.value = "";
+      previewImg.removeAttribute("src");
+      previewWrap.classList.add("hidden");
+    });
+
     div.querySelector(".btn-del").addEventListener("click", () => div.remove());
     wrap.appendChild(div);
   }
 
   function handleAvatarFile(fileInputId, previewId) {
-    document.getElementById(fileInputId).addEventListener("change", (e) => {
+    document.getElementById(fileInputId).addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement("canvas");
-          c.width = 96; c.height = 96;
-          const cx = c.getContext("2d");
-          const m = Math.min(img.width, img.height);
-          cx.drawImage(img, (img.width-m)/2, (img.height-m)/2, m, m, 0, 0, 96, 96);
-          myAvatar = c.toDataURL("image/jpeg", 0.75);
-          document.getElementById(previewId).innerHTML = `<img src="${myAvatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
+      try {
+        myAvatar = await compressImageFile(file, 160, 0.75);
+        document.getElementById(previewId).innerHTML = `<img src="${myAvatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+      } catch (err) {
+        alert("アイコン画像の読み込みに失敗しました");
+      }
     });
   }
   handleAvatarFile("host-avatar-file", "host-avatar-preview");
@@ -927,30 +1053,35 @@
     for (let i = 0; i < cards.length; i++) {
       const q = cards[i].querySelector(".q-input").value.trim();
       const a = cards[i].querySelector(".a-input").value.trim();
+      const image = cards[i].dataset.image || "";
       if (!q || !a) return alert(`第${i+1}問の問題文と正解を入力してください`);
-      questions.push({ q, a });
+      questions.push({ q, a, image });
     }
 
     const roomId = Math.random().toString(36).substring(2, 7).toUpperCase();
-    await db.ref(`quizRooms/${roomId}`).set({
-      createdAt: Date.now(),
-      hostId: myPlayerId,
-      subject,
-      timeLimit,
-      phase: "lobby",
-      currentQIndex: 0,
-      timerEndAt: 0,
-      resultStep: 0,
-      questions,
-      players: {
-        [myPlayerId]: { name: hostName, avatar: myAvatar, joinedAt: Date.now() }
-      },
-      scores: {},
-      answers: {},
-      draftCorrect: {},
-      selectedCorrect: {},
-      correctRevealed: {}
-    });
+    try {
+      await db.ref(`quizRooms/${roomId}`).set({
+        createdAt: Date.now(),
+        hostId: myPlayerId,
+        subject,
+        timeLimit,
+        phase: "lobby",
+        currentQIndex: 0,
+        timerEndAt: 0,
+        resultStep: 0,
+        questions,
+        players: {
+          [myPlayerId]: { name: hostName, avatar: myAvatar, joinedAt: Date.now() }
+        },
+        scores: {},
+        answers: {},
+        draftCorrect: {},
+        selectedCorrect: {},
+        correctRevealed: {}
+      });
+    } catch (err) {
+      return alert("部屋の作成に失敗しました（画像サイズが大きすぎる可能性があります）");
+    }
     localStorage.setItem("quiz_host_" + roomId, "1");
     location.href = `${location.pathname}?room=${roomId}`;
   }
@@ -1059,6 +1190,11 @@
       document.getElementById("stage-grid-wrap").classList.add("hidden");
       document.getElementById("topic-only-badge").textContent = `第${qIdx+1}問 / 全${roomData.questions.length}問`;
       document.getElementById("topic-only-text").textContent = qObj.q;
+      setQuestionImageElement(
+        document.getElementById("topic-only-image-box"),
+        document.getElementById("topic-only-image"),
+        qObj.image
+      );
       if (isHost) {
         document.getElementById("host-status-pill").textContent = "問題表示中";
         document.getElementById("btn-host-to-answering").classList.remove("hidden");
@@ -1070,6 +1206,11 @@
     document.getElementById("stage-grid-wrap").classList.remove("hidden");
     document.getElementById("grid-q-badge").textContent = `第${qIdx+1}問 / 全${roomData.questions.length}問`;
     document.getElementById("grid-q-text").textContent = qObj.q;
+    setQuestionImageElement(
+      document.getElementById("grid-q-image-box"),
+      document.getElementById("grid-q-image"),
+      qObj.image
+    );
 
     const readyCount = guests.filter(([pid]) => qAnswers[pid] && qAnswers[pid].ready).length;
     const correctBanner = document.getElementById("host-correct-answer-banner");
